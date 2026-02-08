@@ -1,0 +1,60 @@
+# Node
+node_modules/
+npm-debug.log
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env
+
+# Build Artifacts
+*.exe
+!tools/**/*.exe
+build/
+dist/
+*.spec
+
+# WhatsApp Session (Segurança e Cache)
+.wwebjs_auth/
+.wwebjs_cache/
+
+# Profiles (Large)
+brave_profile_jarvis/
+brave_profile_jarvis_old/
+chrome_profile_jarvis/
+
+# Media & Production (Very Large)
+audios/
+videoclipes/
+temp_clips/
+temp_cache/
+producao/
+_backups/
+teste_fluxo_output/
+teste_pipeline_output/
+
+# Data & Memory
+memoria/jarvis_memoria.db*
+memoria/*.json
+!memoria/config_jarvis.json
+!memoria/users.json
+
+# OCR Data
+tessdata/
+
+# Logs & Temp
+*.log
+_lixo/
+logs/
+log_erro_sistema.txt
+docs/LINK_JARVIS.txt
+
+# Screenshots
+screenshot*.png
+debug_*.png
+erro_*.png
+
+# System
+.DS_Store
+Thumbs.db
