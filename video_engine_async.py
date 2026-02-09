@@ -119,18 +119,19 @@ class AsyncJarvisVideoMaker:
         except: pass
         return False
 
-    async def processar_lote_aba(self, browser_ctx, worker_id, cenas, worker_dir):
+    async def processar_lote_aba(self, browser_ctx, worker_id, cenas, worker_dir, initial_image_path=None):
         """Worker V119: Foco total na persistência dos 20s."""
         if not os.path.exists(worker_dir): os.makedirs(worker_dir, exist_ok=True)
         page = await browser_ctx.new_page()
         await page.goto(self.meta_ai_url)
         await asyncio.sleep(10)
         
-        current_ref = ""
+        # Se fornecida uma semente mestra, começamos com ela. Caso contrário, string vazia forçará geração.
+        current_ref = initial_image_path if initial_image_path and os.path.exists(initial_image_path) else ""
         videos_lote = []
 
         for i, prompt_cena in enumerate(cenas):
-            print(f"\n[Worker {worker_id}] 🎬 Iniciando Bloco {i+1}/{len(cenas)}...")
+            print(f"\\n[Worker {worker_id}] 🎬 Iniciando Bloco {i+1}/{len(cenas)}...")
             
             sucesso_bloco = False
             for tentativa in range(3):
@@ -139,8 +140,8 @@ class AsyncJarvisVideoMaker:
                     async with self.clipboard_lock:
                         input_field = await self._get_input(page)
                         if input_field:
-                            print(f"[Worker {worker_id}] Gerando semente inicial...")
-                            pyperclip.copy(f"/imagine {prompt_cena}, 8k cinematic")
+                            print(f"[Worker {worker_id}] Gerando semente inicial (Sem Master)...")
+                            pyperclip.copy(f"/imagine crie uma imagem do prompt: {prompt_cena}, 8k cinematic")
                             await page.keyboard.press("Control+V")
                             await page.keyboard.press("Enter")
                             await asyncio.sleep(5)
@@ -205,3 +206,65 @@ class AsyncJarvisVideoMaker:
         print(f"[Worker {worker_id}] Finalizado. Total: {len(videos_lote)} clips.")
         await page.close()
         return videos_lote
+
+    async def gerar_lote_paralelo(self, prompts, initial_image_path=None):
+        """Orquestra a geração paralela com Multiplicação de Janelas (Blocos de 20s)."""
+        
+        # REGRA DE OURO: CADA ABA CUIDA DE 20 SEGUNDOS (4 PROMPTS DE ~5s)
+        PROMPTS_PER_BLOCK = 4
+        
+        logging.info(f"🚀 Iniciando Motor Paralelo (V121). Prompts totais: {len(prompts)}.")
+        
+        # Divide os prompts em blocos sequenciais (Chunks de 4)
+        # Ex: 12 prompts (60s) -> 3 Batches de 4 prompts -> 3 Abas
+        batches = [prompts[i:i + PROMPTS_PER_BLOCK] for i in range(0, len(prompts), PROMPTS_PER_BLOCK)]
+        
+        logging.info(f"[Multi-Window] Dividindo job em {len(batches)} janelas simultâneas (1 Janela a cada 20s de vídeo).")
+        
+        all_clips = []
+        
+        async with async_playwright() as p:
+            # Tenta encontrar o executável do Brave
+            paths = [
+                r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe", 
+                r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe", 
+                os.path.expanduser("~") + r"\AppData\Local\BraveSoftware\Brave-Browser\Application\brave.exe"
+            ]
+            brave_path = next((path for path in paths if os.path.exists(path)), None)
+            
+            user_data = os.path.join(self.base_dir, "brave_profile_jarvis")
+            
+            # Aumentando timeout para evitar fechamento prematuro
+            browser = await p.chromium.launch_persistent_context(
+                user_data_dir=user_data,
+                executable_path=brave_path,
+                headless=False, # Visível (Humanizado)
+                args=[
+                    "--disable-blink-features=AutomationControlled",
+                    "--no-first-run",
+                    "--password-store=basic"
+                ],
+                viewport={'width': 1280, 'height': 720},
+                timeout=0 # Timeout infinito para o contexto
+            )
+            
+            tasks = []
+            for i, batch in enumerate(batches):
+                worker_dir = os.path.join(self.base_dir, "temp_clips", f"worker_{i}")
+                # Passa a MESMA semente para todas as abas
+                tasks.append(self.processar_lote_aba(browser, i, batch, worker_dir, initial_image_path))
+            
+            # Aguarda com tratamento de exceção individual
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+            
+            for res in results:
+                if isinstance(res, list):
+                    all_clips.extend(res)
+                else:
+                    logging.error(f"[Worker Error] Uma aba falhou: {res}")
+            
+            await asyncio.sleep(5) # Delay final para garantir gravações em disco
+            await browser.close()
+            
+            logging.info(f"🏁 Lote finalizado. {len(all_clips)} vídeos gerados.")
+            return all_clips

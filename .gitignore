@@ -19,29 +19,11 @@ dist/
 .wwebjs_auth/
 .wwebjs_cache/
 
-# Profiles (Large)
-brave_profile_jarvis/
-brave_profile_jarvis_old/
-chrome_profile_jarvis/
-
-# Media & Production (Very Large)
+# Jarvis Data
 audios/
-videoclipes/
-temp_clips/
-temp_cache/
-producao/
-_backups/
-teste_fluxo_output/
-teste_pipeline_output/
-
-# Data & Memory
-memoria/jarvis_memoria.db*
 memoria/*.json
 !memoria/config_jarvis.json
 !memoria/users.json
-
-# OCR Data
-tessdata/
 
 # Logs & Temp
 *.log
@@ -50,11 +32,6 @@ logs/
 log_erro_sistema.txt
 docs/LINK_JARVIS.txt
 
-# Screenshots
-screenshot*.png
-debug_*.png
-erro_*.png
-
 # System
 .DS_Store
-Thumbs.db
+Thumbs.dbJARVIS.exe

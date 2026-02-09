@@ -237,65 +237,38 @@ def _thread_processar_video(user_id, query_musica, tema_visual):
             _notificar_push(user_id, None, "❌ Não consegui baixar a música.")
             return
             
-        # 1.5 Analisar
-        aclip = AudioFileClip(audio_path)
-        duracao = aclip.duration
-        aclip.close()
-        letra = analisar_letra_musica(audio_path)
+        # 1.5 Analisar (Opcional, pois o pipeline faz de novo, mas bom para log)
+        try:
+            aclip = AudioFileClip(audio_path)
+            duracao = aclip.duration
+            aclip.close()
+            logging.info(f"Duração da música: {duracao}s")
+        except: duracao = 0
 
-        # 2. Gerar Roteiro
-        _notificar_push(user_id, None, f"🧠 Jarvis Diretor está escrevendo o roteiro para *{titulo}*...")
-        storyboard = gerar_roteiro_inteligente(f"{titulo} ({tema_visual})", duracao, letra)
+        # 2. Gerar Roteiro e Vídeo (MODO PARALELO - MULTI-ABA V120)
+        _notificar_push(user_id, None, f"🚀 Iniciando Produção Paralela (V120). Otimizando {duracao:.0f}s de vídeo em múltiplas janelas...")
+        
+        # Importa a Pipeline Paralela
+        try:
+            from pipeline_av import av_pipeline
+        except ImportError:
+            logging.error("Erro ao importar Pipeline AV")
+            _notificar_push(user_id, None, "❌ Erro interno no Pipeline AV.")
+            return
 
-        # 3. Gerar Vídeo (Pipeline Sequencial Single-Tab V90)
-        _notificar_push(user_id, None, f"🎬 Iniciando renderização contínua (V90 Single-Tab)...")
-        maker = JarvisVideoMaker(base_dir=BASE_DIR)
+        # Executa o Pipeline Paralelo (Já cuida de Roteiro, Master Seed, Geração e Edição)
+        output_path, status_msg = av_pipeline.process_mp3(audio_path, tema_usuario=tema_visual)
         
-        # Chama o pipeline completo (Loop interno na mesma aba)
-        todos_videos, last_frame = maker.pipeline_video_sequencial(
-            audio_path=audio_path,
-            roteiro=storyboard,
-            output_folder=maker.output_dir,
-            initial_image_path=None # Começa do zero, ou pode passar imagem se tiver
-        )
-        
-        if not todos_videos:
-             logging.error(f"[Maestro] Pipeline falhou. Nenhum video gerado.")
+        if output_path and os.path.exists(output_path):
+             logging.info(f"[Maestro] Pipeline concluiu com sucesso: {output_path}")
+             
+             # Salva roteiro simplificado apenas para registro se possível (O pipeline já tem o log interno)
+             legenda = f"🎬 *Videoclipe Oficial: {titulo}*\nBy Jarvis Parallel Engine (20s Sync)"
+             _notificar_push(user_id, output_path, legenda)
         else:
-             logging.info(f"[Maestro] Pipeline concluiu com {len(todos_videos)} clips.")
-        
-        # 4. Montagem Final (Concatenação)
-        if todos_videos:
-            _notificar_push(user_id, None, "🎬 Montando videoclipe final...")
-            
-            output_filename = f"music_video_{int(time.time())}.mp4"
-            output_path = os.path.join(maker.output_dir, output_filename)
-            
-            # Concatena vídeo
-            import subprocess
-            list_path = os.path.join(maker.temp_dir, "concat_list.txt")
-            with open(list_path, "w", encoding="utf-8") as f:
-                for v in todos_videos:
-                    f.write(f"file '{os.path.abspath(v).replace(os.sep, '/')}'\n")
-            
-            temp_v = os.path.join(maker.temp_dir, "temp_concat.mp4")
-            subprocess.run(['ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', list_path, '-c', 'copy', temp_v], check=True)
-            
-            # Adiciona Áudio
-            cmd_final = ['ffmpeg', '-y', '-i', temp_v, '-i', audio_path, '-c:v', 'copy', '-c:a', 'aac', '-map', '0:v:0', '-map', '1:a:0', '-shortest', output_path]
-            subprocess.run(cmd_final, check=True)
-            
-            # Salva roteiro
-            try:
-                with open(output_path.replace(".mp4", "_roteiro.txt"), "w", encoding="utf-8") as f:
-                    f.write(f"ROTEIRO: {titulo}\n\n")
-                    for i, c in enumerate(storyboard): f.write(f"{i+1}: {c}\n")
-            except: pass
-
-            legenda = f"🎬 *Videoclipe Oficial: {titulo}*\nBy Jarvis V70 (20s Blocks)"
-            _notificar_push(user_id, output_path, legenda)
-        else:
-            _notificar_push(user_id, None, "❌ Falha na renderização: Nenhum bloco gerado.")
+             err = status_msg if status_msg else "Falha desconhecida"
+             logging.error(f"[Maestro] Falha: {err}")
+             _notificar_push(user_id, None, f"❌ Falha na renderização: {err}")
 
     except Exception as e:
         logging.error(f"[Integration Error] {e}")

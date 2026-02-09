@@ -231,7 +231,9 @@ client.on('message', async msg => {
 
         // Comando Direto /img
         if (userText.toLowerCase().startsWith('/img ') || userText.toLowerCase().startsWith('/gerar ')) {
-            const prompt = userText.replace(/^\/img\s*/i, '').replace(/^\/gerar\s*/i, '').trim();
+            const rawPrompt = userText.replace(/^\/img\s*/i, '').replace(/^\/gerar\s*/i, '').trim();
+            const prompt = `crie uma imagem do prompt: ${rawPrompt}`;
+            
             imageRequests.set('latest', { user: senderId, prompt: prompt, original_user: senderId });
             
             // HUMANIZAÇÃO + NUDGE

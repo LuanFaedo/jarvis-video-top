@@ -760,11 +760,11 @@ CONTEXTO:
         REGRAS:
         1. O prompt DEVE começar OBRIGATORIAMENTE com: "Imagine uma nova imagem," ou "Crie do zero,".
         2. Descreva a cena com riqueza de detalhes (luz, textura, estilo).
-        3. A resposta deve ser ESTRITAMENTE: "Gerando imagem..." seguido da tag [[GEN_IMG: <prompt>]]
+        3. A resposta deve ser ESTRITAMENTE: "Gerando imagem..." seguido da tag [[GEN_IMG: crie uma imagem do prompt: <prompt>]]
         
         Exemplo:
         Usuário: "desenha um avião"
-        Jarvis: "Gerando imagem... [[GEN_IMG: Imagine uma nova imagem do zero: Uma fotografia cinematográfica 8k de um avião supersônico voando sobre nuvens douradas, ultra realista.]]"
+        Jarvis: "Gerando imagem... [[GEN_IMG: crie uma imagem do prompt: Uma fotografia cinematográfica 8k de um avião supersônico voando sobre nuvens douradas, ultra realista.]]"
         """
         # Se for imagem, NÃO enviamos o histórico para não poluir
         msgs = [{"role": "system", "content": system_prompt}, {"role": "user", "content": texto}]
@@ -782,11 +782,11 @@ CONTEXTO:
         Se o usuário pedir para CRIAR/GERAR/DESENHAR uma imagem:
         1. NÃO pergunte detalhes. Crie você mesmo os detalhes visuais ricos.
         2. Transforme o pedido simples em um PROMPT COMPLETO, DETALHADO E ARTÍSTICO.
-        3. Responda APENAS: "Gerando imagem..." e a tag [[GEN_IMG: <prompt_detalhado>]].
+        3. Responda APENAS: "Gerando imagem..." e a tag [[GEN_IMG: crie uma imagem do prompt: <prompt_detalhado>]].
         
         Exemplo:
         Usuário: "Desenhe um avião"
-        Jarvis: "Gerando imagem... [[GEN_IMG: fotografia cinematográfica 8k de um avião supersônico futurista voando sobre nuvens douradas durante o pôr do sol, iluminação volumétrica, ultra-realista]]"
+        Jarvis: "Gerando imagem... [[GEN_IMG: crie uma imagem do prompt: fotografia cinematográfica 8k de um avião supersônico futurista voando sobre nuvens douradas durante o pôr do sol, iluminação volumétrica, ultra-realista]]"
         
         CONTEXTO:
         {usuario['resumo_conversa']}
@@ -816,6 +816,11 @@ CONTEXTO:
         match_img = re.search(r'\[\[GEN_IMG:(.*?)\]\]', res_txt)
         if match_img:
             prompt_img = match_img.group(1).strip()
+            
+            # Garante prefixo programaticamente (Camada Extra de Segurança V122)
+            if "crie uma imagem do prompt:" not in prompt_img.lower():
+                prompt_img = f"crie uma imagem do prompt: {prompt_img}"
+                
             # Mapeia UserID para Whatsapp ID (Se possível)
             target_wa = "5547999195027@c.us" # SEU NÚMERO PADRÃO
             if "@c.us" in str(user_id): target_wa = user_id

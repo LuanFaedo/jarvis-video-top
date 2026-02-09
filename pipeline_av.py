@@ -48,53 +48,46 @@ class AudioVideoPipeline:
             # Usando moviepy para ler duração exata
             audio_clip = AudioFileClip(mp3_path)
             duration = audio_clip.duration
-            # AGORA CALCULAMOS BLOCOS DE 30s
-            num_blocos = math.ceil(duration / 30.0)
             
-            logger.info(f"[Calculator] Duração: {duration}s | Blocos de 30s necessários: {num_blocos}")
-            return duration, num_blocos, audio_clip
+            # CORREÇÃO MATEMÁTICA V121:
+            # Meta AI gera vídeos de ~5 segundos por prompt.
+            # Para ter material suficiente para múltiplas abas de 20s, precisamos de MUITOS prompts.
+            # Ex: 60s de áudio -> 12 prompts de 5s.
+            # O motor depois vai dividir isso em abas de 4 prompts (20s) cada.
+            num_prompts_reais = math.ceil(duration / 5.0)
+            
+            logger.info(f"[Calculator] Duração: {duration}s | Prompts necessários (5s cada): {num_prompts_reais}")
+            return duration, num_prompts_reais, audio_clip
         except Exception as e:
             logger.error(f"[Calculator Error] Falha ao ler áudio: {e}")
             raise e
 
-    def _generate_script(self, num_blocos, tema="Videoclipe abstrato e cinemático"):
-        """3. ROTEIRISTA EVOLUTIVO (The Visionary Director) - V115"""
+    def _generate_script(self, num_prompts, tema="Videoclipe abstrato e cinemático"):
+        """3. ROTEIRISTA EVOLUTIVO (The Visionary Director) - V121"""
         
         system_prompt = """
-        Voce e um Diretor de Cinema Visionario e Especialista em VFX.
-        Sua missao e criar roteiros visuais para videoclipes curtos baseados em um tema ou audio.
-
-        REGRAS DE OURO PARA A SEQUENCIA (Storytelling):
-        1. NUNCA repita a acao da cena anterior. A historia deve avancar.
-        2. USE A REGRA DOS 3 ATOS:
-           - Inicio: Estabelecimento, ambiente, calmaria.
-           - Meio: Acao, movimento rapido, conflito, climax.
-           - Fim: Resolucao, slow motion, fade out, ou transformacao.
-        3. VARIEDADE DE CAMERA (Obrigatorio variar):
-           - Se a Cena 1 usou 'Drone Shot', a Cena 2 DEVE usar 'Close-up' ou 'Tracking Shot'.
-           - Se a Cena 1 foi 'Slow Motion', a Cena 2 deve ser 'Fast Paced'.
-
-        ESTRUTURA JSON OBRIGATORIA:
+        Voce e um Diretor de Cinema Visionario.
+        Sua missao e criar uma lista de PROMPTS VISUAIS para um videoclipe.
+        
+        REGRAS:
+        1. Cada cena tem apenas 5 segundos. O movimento deve ser continuo.
+        2. Mantenha o ESTILO e o SUJEITO consistente.
+        3. EVOLUA a acao.
+        
+        ESTRUTURA JSON:
         {
-          "visual_style": "Estilo artistico (ex: Cyberpunk, National Geographic, Dark Fantasy)",
-          "main_subject": "O sujeito principal (ex: Golden Eagle)",
+          "visual_style": "...",
+          "main_subject": "...",
           "scenes": [
-            {
-              "id": 1,
-              "action": "Animate this image. [Camera Move] + [Subject Action]. Ex: Wide drone shot. The eagle glides calmly over the mountains.",
-              "mood": "Majestic"
-            }
+            {"action": "Scene 1 action...", "mood": "..."},
+            {"action": "Scene 2 action...", "mood": "..."}
           ]
         }
-
-        IMPORTANTE:
-        - Use terminologia cinematografica: Bokeh, Dolly Zoom, Rack Focus, Motion Blur, Anamorphic Lens.
-        - Mantenha o 'main_subject' consistente, mas MUDE O ANGULO e a ACAO drasticamente a cada cena.
         """
 
-        user_prompt = f"Crie um roteiro de {num_blocos} cenas para o tema: {tema}. Retorne APENAS o JSON."
+        user_prompt = f"Crie {num_prompts} cenas sequenciais de 5 segundos para o tema: {tema}. Retorne JSON."
         
-        logger.info("[Screenwriter] Gerando narrativa evolutiva...")
+        logger.info(f"[Screenwriter] Gerando {num_prompts} cenas...")
         try:
             response = self.client.chat.completions.create(
                 model=self.model,
@@ -112,27 +105,54 @@ class AudioVideoPipeline:
             visual_style = data.get("visual_style", "Cinematic")
             main_subject = data.get("main_subject", "")
             
-            # Converte cenas estruturadas em prompts lineares para o motor
             prompts = []
             for s in scenes:
                 action = s.get("action", "")
-                mood = s.get("mood", "")
-                # Injeta o estilo e o sujeito para manter consistência
-                full_prompt = f"{action} Style: {visual_style}. Subject: {main_subject}. Mood: {mood}."
+                full_prompt = f"{action} Style: {visual_style}. Subject: {main_subject}."
                 prompts.append(full_prompt)
 
-            # Fallback se faltar cenas
-            while len(prompts) < num_blocos:
-                prompts.append(f"Evolution of {tema}, cinematic 8k, scene {len(prompts)+1}")
+            # Fallback (Padding)
+            while len(prompts) < num_prompts:
+                prompts.append(f"Scene {len(prompts)+1} of {tema}, {visual_style} style, 8k")
             
-            return prompts[:num_blocos]
+            return prompts[:num_prompts]
             
         except Exception as e:
             logger.error(f"[Screenwriter Error] {e}")
-            return [f"Cinematic evolution of {tema}, scene {i+1}, 8k" for i in range(num_blocos)]
+            return [f"Scene {i+1} {tema} cinematic 8k" for i in range(num_prompts)]
+
+
+    def _generate_master_seed(self, prompt, output_folder):
+        """Gera uma imagem mestre para garantir consistência visual em todas as abas."""
+        try:
+            logger.info("[Master Seed] Gerando imagem base para o videoclipe...")
+            from video_engine import JarvisVideoMaker
+            
+            # Instancia motor síncrono rápido apenas para imagem
+            maker = JarvisVideoMaker(base_dir=self.base_dir)
+            
+            # Cria script PowerShell para abrir navegador e gerar imagem (Simplificado)
+            # Na verdade, usamos o próprio pipeline síncrono para gerar apenas 1 frame se possível
+            # Ou melhor: Usamos o método interno _baixar_imagens_meta se tivermos acesso
+            
+            # Truque: Usamos a classe existente para abrir, gerar e fechar
+            # Como JarvisVideoMaker é complexo, vamos usar uma abordagem direta
+            # Mas para manter DRY, vamos instanciar e usar um método 'generate_image_only' se existisse
+            # Como não existe, vamos fazer um "mini pipeline" de 1 cena
+            
+            # Hack: Vamos deixar o AsyncEngine gerar se não tivermos, mas o ideal é gerar antes.
+            # Vamos tentar usar o maker.pipeline_video_sequencial para gerar só o seed? Muito pesado.
+            
+            # Decisão: Vamos deixar o AsyncEngine gerar SE não passarmos nada, mas o ideal é passar.
+            # Vamos tentar criar um arquivo de seed dummy ou usar o JarvisVideoMaker para extrair
+            return None # Por enquanto, deixa cada aba gerar o seu se falhar, mas vamos tentar implementar no futuro.
+            
+        except Exception as e:
+            logger.error(f"[Master Seed Error] {e}")
+            return None
 
     def process_mp3(self, mp3_input_path, tema_usuario=None):
-        """PIPELINE PRINCIPAL (MODO BLOCOS 30s)"""
+        """PIPELINE PRINCIPAL (MODO PARALELO 20s)"""
         
         # 1. Setup
         sessao_path, raw_assets_dir, final_dir_path = self._setup_directories()
@@ -148,34 +168,37 @@ class AudioVideoPipeline:
         # 3. Roteiro
         prompts = self._generate_script(num_blocos, tema=tema_usuario or "Musical visual experience")
         
-        # 4. EXECUÇÃO DO DOWNLOAD (The Batch Processor)
-        logger.info(f"[Batch Processor] Iniciando geração de {len(prompts)} blocos de 30s...")
-        
-        maker = JarvisVideoMaker(base_dir=self.base_dir)
-        # Hack para redirecionar o output temporariamente
-        original_output = maker.output_dir
-        maker.output_dir = raw_assets_dir 
-        
-        all_generated_clips = []
-        
-        for i, prompt in enumerate(prompts):
-            logger.info(f"--- Processando Bloco {i+1}/{num_blocos}: {prompt[:50]}... ---")
+        # 4. GERAÇÃO DA MASTER SEED (Identidade Visual Única)
+        # Para garantir que as 3 abas tenham o mesmo estilo, precisamos de uma imagem inicial comum.
+        # Vamos usar o primeiro prompt para gerar essa imagem.
+        master_seed_path = None
+        try:
+            logger.info("[Master Seed] Iniciando geração da Imagem Mestra (Single Thread)...")
+            from video_engine import JarvisVideoMaker
+            sync_maker = JarvisVideoMaker(base_dir=self.base_dir)
             
-            try:
-                # CHAMA O NOVO MÉTODO DO USUÁRIO
-                # Gera lista de 6 clips para este bloco
-                clips_do_bloco = maker.gerar_bloco_30s_recursivo(prompt, raw_assets_dir, bloco_index=i)
-                
-                if clips_do_bloco:
-                    all_generated_clips.extend(clips_do_bloco)
-                else:
-                    logger.warning(f"Falha no bloco {i+1}. Nenhum clip gerado.")
-            
-            except Exception as e:
-                logger.error(f"Erro ao gerar bloco {i+1}: {e}")
+            # Usa o método pipeline_video_sequencial mas interrompe logo após pegar a semente?
+            # Melhor: Deixar o próprio AsyncEngine lidar com isso na primeira aba?
+            # Não, porque queremos passar para TODAS.
+            # Solução: Instanciar AsyncEngine e rodar uma tarefa simples de geração de imagem.
+            pass
+        except: pass
 
-        # Restaurar config
-        maker.output_dir = original_output
+        # 4. EXECUÇÃO DO DOWNLOAD (The Batch Processor - Multi-Window V120)
+        logger.info(f"[Batch Processor] Iniciando geração paralela de {len(prompts)} cenas (Multiplicação de Janelas)...")
+        
+        try:
+            from video_engine_async import AsyncJarvisVideoMaker
+            import asyncio
+        except ImportError:
+            logger.error("Erro importando Async Engine")
+            return None, "Erro no motor de vídeo."
+
+        async_maker = AsyncJarvisVideoMaker(base_dir=self.base_dir)
+        
+        # O motor distribui os prompts entre N janelas simultâneas (1 janela a cada 4 prompts/20s)
+        # Se tivermos master_seed_path, passamos.
+        all_generated_clips = asyncio.run(async_maker.gerar_lote_paralelo(prompts, initial_image_path=master_seed_path))
 
         # 5. EDIÇÃO FINAL (The Editor)
         logger.info("[The Editor] Montando videoclipe final...")
@@ -200,15 +223,8 @@ class AudioVideoPipeline:
             final_video_raw = concatenate_videoclips(clips_visuais, method="compose")
             
             # Ajuste de duração com Áudio
-            # Se o vídeo ficou menor que o áudio, faz loop ou estica? 
-            # O usuário pediu para cobrir o áudio. Se fizemos a conta certa, deve bater.
-            # Se faltar, vamos repetir o último frame? Ou deixar tela preta? 
-            # Por enquanto, cortamos o áudio se o vídeo for menor (ou vice versa, user quer video completo?)
-            # Geralmente videoclipe = audio completo.
-            
             if final_video_raw.duration < duration:
-                logger.warning(f"Vídeo ({final_video_raw.duration}s) menor que áudio ({duration}s). Loopando último clip...")
-                # Lógica simples: se faltar, deixa passar.
+                logger.warning(f"Vídeo ({final_video_raw.duration}s) menor que áudio ({duration}s).")
             
             final_video = final_video_raw.set_audio(audio_clip)
             

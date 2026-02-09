@@ -237,7 +237,8 @@ class JarvisVideoMaker:
                 # --- GERAÇÃO DA SEMENTE ---
                 if not current_ref:
                     print("[PIPELINE] Gerando Semente via /imagine...")
-                    if self._paste_prompt(page, f"/imagine {self._enrich_prompt(roteiro[0])}"):
+                    prompt_semente = f"/imagine crie uma imagem do prompt: {self._enrich_prompt(roteiro[0])}"
+                    if self._paste_prompt(page, prompt_semente):
                         vids_init = page.locator("video").count()
                         page.keyboard.press("Enter")
                         

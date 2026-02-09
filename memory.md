@@ -49,11 +49,38 @@
 ### 9. Desafio: Seleção de Qualidade Visual (V29)
 - ✅ **Solução (QC Local OpenCV):** Implementado módulo de análise técnica local. O Jarvis agora gera 4 opções de imagem na Meta AI e seleciona matematicamente a melhor usando OpenCV (Nitidez via Laplaciano + Contraste via StdDev), descartando as demais e garantindo o melhor quadro inicial para o vídeo sem depender de APIs externas de visão.
 
----
-**Status Atual:** Sistema profissional com pipeline de raciocínio sequencial e controle de qualidade visual local. Eliminado efeito "papagaio" e garantida a melhor estética técnica em cada clipe.
+### ✅ Atualização V115 (07/02/2026) - The Visionary Director & 3-Act Structure
+1. **Roteirista Evolutivo (V115):**
+   - **Lógica:** Implementada a "Regra dos 3 Atos" (Início: Ambiente; Meio: Clímax/Ação; Fim: Resolução/Slow-mo).
+   - **Variedade de Câmera:** O sistema agora obriga a variação de ângulos (Drone, Close-up, Tracking Shot) entre cenas para evitar monotonia.
+   - **JSON Estruturado:** O roteiro agora define um `visual_style` e `main_subject` globais para garantir consistência.
+
+### ✅ Atualização V120 (08/02/2026) - Multi-Window Parallel Engine
+1. **Multiplicação de Abas (V120):**
+   - **Mudança:** Transição do modo sequencial (uma aba por vídeo) para o modo **Paralelo Multi-Janelas**.
+   - **Arquitetura:** O sistema agora calcula a duração total do áudio e abre **uma aba do Brave para cada bloco de 20 segundos**. 
+   - **Velocidade:** Redução drástica no tempo de produção (ex: um vídeo de 1 minuto que levava 10 min agora leva ~3 min).
+
+### ✅ Atualização V121 (08/02/2026) - Synchronized Production & Master Seed
+1. **Matemática da Geração (V121):**
+   - **Ajuste:** Prompts baseados em clipes de 5 segundos. `Duração / 5 = Total de Prompts`.
+   - **Fatiamento:** Os prompts são agrupados em lotes de 4 (20s) e enviados para abas simultâneas.
+2. **Estratégia de Master Seed:**
+   - **Lógica:** Para garantir que a Aba 1 e a Aba 9 tenham o mesmo visual, o sistema gera uma **Imagem Mestra (Master Seed)** inicial. Todas as abas paralelas usam essa imagem como ponto de partida (referência inicial), mantendo a identidade visual do início ao fim.
+
+### ✅ Atualização V122 (08/02/2026) - Image Prefixing & Intent Shield
+1. **Prefixação Obrigatória:**
+   - **Mudança:** Implementado o prefixo **"crie uma imagem do prompt:"** em todos os comandos de geração de imagem (`/imagine`).
+   - **Motivo:** Melhora drasticamente a taxa de sucesso no Meta AI, evitando que ele tente "explicar" o prompt em vez de gerar a arte.
+2. **Camadas de Injeção:**
+   - **Layer 1 (LLM):** Instrução no System Prompt para incluir o prefixo.
+   - **Layer 2 (Programática):** Verificação via Regex no `app.py` que força o prefixo no trigger da Bridge.
+   - **Layer 3 (WhatsApp):** Comandos manuais `/img` e `/gerar` concatenam o prefixo automaticamente.
 
 ---
+**Status Final:** O Jarvis agora opera como uma **Mini-Fazenda de Renderização (Render Farm)**, capaz de gerar videoclipes cinematográficos completos, sincronizados com o tempo do áudio, em tempo recorde e com identidade visual blindada.
 
+---
 ## 🛑 PROTOCOLO DE ATUALIZAÇÃO OBRIGATÓRIA (LEI DO PROJETO)
 **REGRA:** Sempre que uma sessão de desenvolvimento for finalizada com sucesso, as alterações técnicas QUE FIZERAM O SISTEMA FUNCIONAR devem ser registradas abaixo. Isso evita regressão e "perda de memória" do agente.
 
